@@ -33,10 +33,13 @@ internal sealed class TrayAppContext : ApplicationContext
     private HotkeyWindow? _hotkeyWindow;
     private HotkeySetting _activeHotkey = HotkeySetting.Default();
     private bool _isDimmed;
+    private string _activeDimProcess = string.Empty;
     private string _lastScreenSignature = string.Empty;
     private FullscreenDetectionResult _lastDetection = new();
     private DateTime? _candidateSinceUtc;
     private string _candidateProcess = string.Empty;
+    private DateTime? _lostSinceUtc;
+    private string _lostProcess = string.Empty;
     private readonly HashSet<string> _promptedProcesses = new(StringComparer.OrdinalIgnoreCase);
     private bool _autoPausedByRecordingApps;
 
@@ -222,6 +225,8 @@ internal sealed class TrayAppContext : ApplicationContext
             if (_isDimmed) HideOverlays();
             _candidateSinceUtc = null;
             _candidateProcess = string.Empty;
+            _lostSinceUtc = null;
+            _lostProcess = string.Empty;
             return;
         }
 
@@ -232,16 +237,27 @@ internal sealed class TrayAppContext : ApplicationContext
 
         if (detection.ShouldDim)
         {
-            bool stable = IsCandidateStable(detection.ProcessName);
-            if (!stable)
+            // Once dimming is active for this same app, keep it active. Re-running the
+            // trigger delay every tick caused a dim/undim pulse.
+            bool alreadyDimmingForThisApp =
+                !string.IsNullOrWhiteSpace(_activeDimProcess) &&
+                string.Equals(_activeDimProcess, detection.ProcessName, StringComparison.OrdinalIgnoreCase);
+
+            if (!alreadyDimmingForThisApp)
             {
-                SetStatus($"Status: Detected {detection.ProcessName} - waiting...", _iconWatching);
-                if (_isDimmed) HideOverlays();
-                return;
+                bool stable = IsCandidateStable(detection.ProcessName);
+                if (!stable)
+                {
+                    SetStatus($"Status: Detected {detection.ProcessName} - waiting...", _iconWatching);
+                    if (_isDimmed) HideOverlays();
+                    return;
+                }
             }
 
             _candidateSinceUtc = null;
             _candidateProcess = string.Empty;
+            _lostSinceUtc = null;
+            _lostProcess = string.Empty;
 
             MaybePromptForApp(detection);
 
@@ -252,6 +268,25 @@ internal sealed class TrayAppContext : ApplicationContext
         }
         else
         {
+            // Debounce brief fullscreen loss (alt-tab, game transition, overlay flicker).
+            if (!string.IsNullOrWhiteSpace(_activeDimProcess) && _settings.TriggerDelayMs > 0)
+            {
+                if (!string.Equals(_lostProcess, _activeDimProcess, StringComparison.OrdinalIgnoreCase))
+                {
+                    _lostProcess = _activeDimProcess;
+                    _lostSinceUtc = DateTime.UtcNow;
+                }
+
+                if (_lostSinceUtc.HasValue &&
+                    DateTime.UtcNow - _lostSinceUtc.Value < TimeSpan.FromMilliseconds(_settings.TriggerDelayMs))
+                {
+                    SetStatus($"Status: Fullscreen lost - holding dim ({_activeDimProcess})", _iconDimming);
+                    return;
+                }
+            }
+
+            _lostSinceUtc = null;
+            _lostProcess = string.Empty;
             _candidateSinceUtc = null;
             _candidateProcess = string.Empty;
             var name = string.IsNullOrWhiteSpace(detection.ProcessName) ? "" : $" ({detection.ProcessName})";
@@ -346,6 +381,7 @@ internal sealed class TrayAppContext : ApplicationContext
 
     private void ShowOverlays(string processName)
     {
+        _activeDimProcess = processName ?? string.Empty;
         _lastScreenSignature = ScreenSignature();
 
         var eligible = Screen.AllScreens
@@ -379,11 +415,21 @@ internal sealed class TrayAppContext : ApplicationContext
 
     private void HideOverlays()
     {
-        if (_overlays.Count == 0) { _isDimmed = false; return; }
+        if (_overlays.Count == 0)
+        {
+            _isDimmed = false;
+            _activeDimProcess = string.Empty;
+            _lostSinceUtc = null;
+            _lostProcess = string.Empty;
+            return;
+        }
 
         var overlays = _overlays.ToList();
         _overlays.Clear();
         _isDimmed = false;
+        _activeDimProcess = string.Empty;
+        _lostSinceUtc = null;
+        _lostProcess = string.Empty;
 
         int remaining = overlays.Count;
         if (remaining == 0) return;

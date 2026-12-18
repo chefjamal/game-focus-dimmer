@@ -5,7 +5,7 @@ namespace GameFocusDimmer;
 internal sealed class UpdateChecker
 {
     private const string Repo = "chefjamal/game-focus-dimmer";
-    private const string CurrentTag = "v0.2.1";
+    private const string CurrentTag = "v0.2.2";
     private const string LatestUrl = $"https://api.github.com/repos/{Repo}/releases/latest";
     private const string ReleasesUrl = $"https://github.com/{Repo}/releases/latest";
 
