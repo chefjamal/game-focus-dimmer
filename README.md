@@ -2,6 +2,14 @@
 
 Small Windows tray app that dims your **other monitors** when a fullscreen game/app is running on the **primary monitor**. When you exit fullscreen, the overlays are removed and your secondary screens return to normal.
 
+## Download
+
+- **Latest release (recommended):** https://github.com/chefjamal/game-focus-dimmer/releases/latest
+- Download `GameFocusDimmer-win-x64.zip`, extract it, then run `GameFocusDimmer.exe`.
+- The release build is a self-contained Windows x64 app (no .NET install required).
+
+> Windows SmartScreen may warn because the app is not code-signed. If that happens, choose **More info** -> **Run anyway** (only if you trust this build).
+
 ## Features
 
 - Dims secondary monitors only (primary stays bright)
@@ -57,7 +65,7 @@ Tips:
 - If a browser fullscreen still triggers dimming, focus it and use **Add current fullscreen app to list** (Blocklist mode).
 - For strict "games only" behavior, switch to **Allowlist mode** and add your game executables/process names.
 
-## Build & run
+## Build & run (from source)
 
 Requires the **.NET 9 SDK** on Windows.
 
