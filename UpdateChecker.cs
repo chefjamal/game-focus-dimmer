@@ -5,6 +5,7 @@ namespace GameFocusDimmer;
 internal sealed class UpdateChecker
 {
     private const string Repo = "chefjamal/game-focus-dimmer";
+    private const string CurrentTag = "v0.2.1";
     private const string LatestUrl = $"https://api.github.com/repos/{Repo}/releases/latest";
     private const string ReleasesUrl = $"https://github.com/{Repo}/releases/latest";
 
@@ -26,7 +27,7 @@ internal sealed class UpdateChecker
             if (string.IsNullOrWhiteSpace(tag)) return;
 
             bool isNew = !string.Equals(settings.LatestReleaseTagSeen, tag, StringComparison.OrdinalIgnoreCase)
-                && string.Compare(tag, "v0.1.0", StringComparison.OrdinalIgnoreCase) > 0;
+                && string.Compare(tag, CurrentTag, StringComparison.OrdinalIgnoreCase) > 0;
 
             settings.LatestReleaseTagSeen = tag;
             settings.Save();
