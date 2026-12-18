@@ -25,6 +25,7 @@ pub const TRAY: u32 = WM_APP + 4;
 pub const REFRESH: u32 = WM_APP + 5;
 pub const EXPLORER: u32 = WM_APP + 6;
 pub const EXIT: u32 = WM_APP + 7;
+pub const TRAY_EVENT: u32 = WM_APP + 8;
 const HOST: *const u16 = w!("GameFocusDimmer.Rust.Tray");
 const SHADE: *const u16 = w!("GameFocusDimmer.Rust.Shade");
 
@@ -93,6 +94,14 @@ fn taskbar_created() -> u32 {
 // Queue work so none of these callbacks need mutable access to the controller.
 unsafe extern "system" fn host_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let event = match msg {
+        // Explorer can send the callback directly to this procedure. Forward
+        // both sent and dispatched callbacks once, outside the shell call.
+        TRAY => {
+            unsafe {
+                PostMessageW(hwnd, TRAY_EVENT, w, l);
+            }
+            return 0;
+        }
         WM_DISPLAYCHANGE | WM_POWERBROADCAST | WM_DEVICECHANGE => REFRESH,
         WM_CLOSE => EXIT,
         m if m != 0 && m == taskbar_created() => EXPLORER,
@@ -184,6 +193,41 @@ impl Drop for Host {
                 UnhookWinEvent(self.hook);
             }
             DestroyWindow(self.hwnd);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tray_clicks_reach_the_controller_once_for_both_delivery_paths() {
+        let host = Host::new().unwrap();
+        unsafe {
+            let mut msg = MSG::default();
+            for direct in [true, false] {
+                if direct {
+                    SendMessageW(host.hwnd, TRAY, 1, WM_RBUTTONUP as isize);
+                } else {
+                    assert_ne!(PostMessageW(host.hwnd, TRAY, 1, WM_CONTEXTMENU as isize), 0);
+                    assert_ne!(PeekMessageW(&mut msg, host.hwnd, TRAY, TRAY, PM_REMOVE), 0);
+                    DispatchMessageW(&msg);
+                }
+                assert_ne!(
+                    PeekMessageW(&mut msg, host.hwnd, TRAY_EVENT, TRAY_EVENT, PM_REMOVE),
+                    0
+                );
+                assert_eq!(msg.wParam, 1);
+                assert_eq!(
+                    msg.lParam as u32,
+                    if direct { WM_RBUTTONUP } else { WM_CONTEXTMENU }
+                );
+                assert_eq!(
+                    PeekMessageW(&mut msg, host.hwnd, TRAY_EVENT, TRAY_EVENT, PM_REMOVE),
+                    0
+                );
+            }
         }
     }
 }

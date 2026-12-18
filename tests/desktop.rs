@@ -108,6 +108,42 @@ fn fullscreen_dims_the_other_display_without_stealing_focus() {
             }),
             "test tray failed to start"
         );
+        // Simulate Explorer's synchronous right-click notification, then check
+        // the actual native popup belongs to our test process before closing it.
+        let host = FindWindowW(w!("GameFocusDimmer.Rust.Tray"), null());
+        SendMessageW(host, WM_APP + 4, 1, WM_RBUTTONUP as isize);
+        let mut owner = null_mut();
+        assert!(
+            wait_for(|| {
+                let mut popup = null_mut();
+                loop {
+                    popup = FindWindowExW(null_mut(), popup, w!("#32768"), null());
+                    if popup.is_null() {
+                        return false;
+                    }
+                    let mut pid = 0;
+                    let tid = GetWindowThreadProcessId(popup, &mut pid);
+                    if pid != app.0.id() || IsWindowVisible(popup) == 0 {
+                        continue;
+                    }
+                    let mut info = GUITHREADINFO {
+                        cbSize: size_of::<GUITHREADINFO>() as u32,
+                        ..Default::default()
+                    };
+                    if GetGUIThreadInfo(tid, &mut info) != 0 && !info.hwndMenuOwner.is_null() {
+                        owner = info.hwndMenuOwner;
+                        return true;
+                    }
+                }
+            }),
+            "right-click did not open a visible native tray menu"
+        );
+        PostMessageW(owner, WM_CANCELMODE, 0, 0);
+        assert!(
+            wait_for(|| IsWindow(owner) == 0),
+            "tray menu did not dismiss"
+        );
+        println!("Verified native tray popup and dismissal");
         let instance = GetModuleHandleW(null());
         let class = w!("GameFocusDimmer.Test.Fullscreen");
         assert_ne!(

@@ -189,7 +189,7 @@ pub fn run(quiet: bool) -> Result<(), String> {
                         app.sample();
                     }
                 }
-                native::TRAY => app.tray_event(msg.lParam as u32),
+                native::TRAY_EVENT => app.tray_event(msg.lParam as u32 & 0xffff),
                 WM_HOTKEY => app.command(Command::Toggle),
                 WM_TIMER => match msg.wParam {
                     SAMPLE => app.sample(),
