@@ -7,3 +7,4 @@ publish/
 *.log
 Thumbs.db
 Desktop.ini
+/target/

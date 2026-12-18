@@ -1,42 +1,56 @@
-﻿param([switch]$Uninstall)
+param([switch]$Uninstall)
 
 $ErrorActionPreference = 'Stop'
 $appName = 'GameFocusDimmer'
 $targetDir = Join-Path $env:LOCALAPPDATA $appName
-$startMenu = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs'
-$shortcut = Join-Path $startMenu 'Game Focus Dimmer.lnk'
+$exe = Join-Path $targetDir 'GameFocusDimmer.exe'
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Game Focus Dimmer.lnk'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$files = @('GameFocusDimmer.exe', 'install.ps1', 'install.cmd', 'LICENSE', 'README.md')
+
+if (Get-Process -Name $appName -ErrorAction SilentlyContinue) {
+    throw 'Quit Game Focus Dimmer from the notification area first, then run this command again.'
+}
 
 if ($Uninstall) {
-    Write-Host "Uninstalling Game Focus Dimmer..."
-    Remove-Item -Path $shortcut -Force -ErrorAction SilentlyContinue
-    Remove-ItemProperty -Path $runKey -Name $appName -ErrorAction SilentlyContinue
-    Get-Process -Name $appName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    Remove-Item -Path $targetDir -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Host 'Uninstalled.'
+    $run = Get-ItemPropertyValue -LiteralPath $runKey -Name $appName -ErrorAction SilentlyContinue
+    if ($run -in @($exe, ('"' + $exe + '"'), ('"' + $exe + '" --tray'))) {
+        Remove-ItemProperty -LiteralPath $runKey -Name $appName
+    }
+    if (Test-Path -LiteralPath $shortcut) {
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+        if ($link.TargetPath -eq $exe) { Remove-Item -LiteralPath $shortcut }
+    }
+    foreach ($file in $files) {
+        $path = Join-Path $targetDir $file
+        if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }
+    }
+    if ((Test-Path -LiteralPath $targetDir) -and !(Get-ChildItem -LiteralPath $targetDir -Force)) {
+        Remove-Item -LiteralPath $targetDir
+    }
+    Write-Host 'Uninstalled. Your settings are still in %APPDATA%\GameFocusDimmer.'
     exit 0
 }
 
-if (-not (Test-Path (Join-Path $PSScriptRoot 'GameFocusDimmer.exe'))) {
-    throw 'GameFocusDimmer.exe not found next to install.ps1.'
+if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'GameFocusDimmer.exe') -PathType Leaf)) {
+    throw 'Extract the release ZIP before running install.cmd.'
 }
-
-Write-Host "Installing Game Focus Dimmer to $targetDir"
 New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
-Get-Process -Name $appName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Start-Sleep -Milliseconds 300
-Copy-Item -Path (Join-Path $PSScriptRoot '*') -Destination $targetDir -Recurse -Force
-
-$exe = Join-Path $targetDir 'GameFocusDimmer.exe'
-$ws = New-Object -ComObject WScript.Shell
-$sc = $ws.CreateShortcut($shortcut)
-$sc.TargetPath = $exe
-$sc.WorkingDirectory = $targetDir
-$sc.IconLocation = $exe
-$sc.Description = 'Dims secondary monitors when a fullscreen game is detected.'
-$sc.Save()
-
-Set-ItemProperty -Path $runKey -Name $appName -Value ('"' + $exe + '"') -Force
-Write-Host 'Installed. Launching...'
+if ($PSScriptRoot -ne $targetDir) {
+    foreach ($file in $files) {
+        $source = Join-Path $PSScriptRoot $file
+        if (Test-Path -LiteralPath $source -PathType Leaf) {
+            Copy-Item -LiteralPath $source -Destination $targetDir -Force
+        }
+    }
+}
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+$link.TargetPath = $exe
+$link.WorkingDirectory = $targetDir
+$link.IconLocation = $exe
+$link.Description = 'Dim the other displays when a fullscreen app has focus.'
+$link.Save()
+if (!(Test-Path -LiteralPath $runKey)) { New-Item -Path $runKey -Force | Out-Null }
+Set-ItemProperty -LiteralPath $runKey -Name $appName -Value ('"' + $exe + '" --tray') -Force
+Write-Host "Installed in $targetDir. Use Preferences to turn off Start with Windows."
 Start-Process -FilePath $exe
-Write-Host 'Done. Use the system tray icon to change settings or exit.'

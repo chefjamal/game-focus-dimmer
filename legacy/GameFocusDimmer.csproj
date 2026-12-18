@@ -6,16 +6,16 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationIcon>..\app.ico</ApplicationIcon>
     <AssemblyName>GameFocusDimmer</AssemblyName>
     <Product>Game Focus Dimmer</Product>
     <Description>Dims secondary monitors when a fullscreen game is detected on the primary monitor.</Description>
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="tray-watching.ico" LogicalName="GameFocusDimmer.tray-watching.ico" />
-    <EmbeddedResource Include="tray-dimming.ico" LogicalName="GameFocusDimmer.tray-dimming.ico" />
-    <EmbeddedResource Include="tray-paused.ico" LogicalName="GameFocusDimmer.tray-paused.ico" />
+    <EmbeddedResource Include="..\tray-watching.ico" LogicalName="GameFocusDimmer.tray-watching.ico" />
+    <EmbeddedResource Include="..\tray-dimming.ico" LogicalName="GameFocusDimmer.tray-dimming.ico" />
+    <EmbeddedResource Include="..\tray-paused.ico" LogicalName="GameFocusDimmer.tray-paused.ico" />
   </ItemGroup>
 
 </Project>
