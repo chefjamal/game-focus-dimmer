@@ -1,8 +1,16 @@
 param([switch]$Offline)
 
 $ErrorActionPreference = 'Stop'
+$previousFlags = $env:CARGO_ENCODED_RUSTFLAGS
 Push-Location -LiteralPath $PSScriptRoot
 try {
+    # Remap paths in dependencies as well as our own panic and debug strings.
+    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+    $flags = @("--remap-path-prefix=$env:USERPROFILE=/user",
+               "--remap-path-prefix=$cargoHome=/cargo",
+               "--remap-path-prefix=$PSScriptRoot=/project")
+    if ($previousFlags) { $flags = @($previousFlags) + $flags }
+    $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
     $options = @('--locked')
     if ($Offline) { $options += '--offline' }
     $metadata = cargo metadata --format-version 1 --no-deps @options | ConvertFrom-Json
@@ -21,6 +29,16 @@ try {
         }
         cargo build --release --target-dir $target @features @options
         if ($LASTEXITCODE -ne 0) { throw "$edition build failed." }
+        $binary = Join-Path $target 'release\GameFocusDimmer.exe'
+        $bytes = [IO.File]::ReadAllBytes($binary)
+        foreach ($encoding in @([Text.Encoding]::UTF8, [Text.Encoding]::Unicode)) {
+            $text = $encoding.GetString($bytes).Replace('/', '\')
+            foreach ($path in @($env:USERPROFILE, $PSScriptRoot, $cargoHome)) {
+                if ($text.IndexOf($path.Replace('/', '\'), [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                    throw "$edition contains an unredacted build path."
+                }
+            }
+        }
         $name = "GameFocusDimmer-$edition-$version-win-x64"
         $folder = Join-Path $PSScriptRoot "publish\$name"
         $zip = "$folder.zip"
@@ -36,5 +54,6 @@ try {
         Get-FileHash -LiteralPath $zip -Algorithm SHA256
     }
 } finally {
+    $env:CARGO_ENCODED_RUSTFLAGS = $previousFlags
     Pop-Location
 }
