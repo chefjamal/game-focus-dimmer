@@ -1,39 +1,43 @@
 ﻿# Game Focus Dimmer (Windows)
 
-Small Windows tray app that dims your **other monitors** when a fullscreen app is running on the **primary monitor** (typical for games). When you exit fullscreen, the overlays are removed and brightness returns to normal.
+Small Windows tray app that dims your **other monitors** when a fullscreen game/app is running on the **primary monitor**. When you exit fullscreen, the overlays are removed and your secondary screens return to normal.
 
-## What it does
+## Features
+
+- Dims secondary monitors only (primary stays bright)
+- Fullscreen-on-primary detection (typical game case)
+- Process-name filtering to avoid false triggers from browsers/media apps
+- Tray icon + tray menu controls
+- **Start with Windows** toggle (current user)
+- Single-instance app (prevents duplicate tray icons)
+- Config saved to `%APPDATA%\GameFocusDimmer\settings.json`
+
+## How it works
 
 - Watches the foreground window on the primary display.
-- If that window is fullscreen (covers the primary monitor bounds), it shows black, click-through overlay windows on all non-primary screens.
-- Uses a process-name filter so **maximized/fullscreen browsers and common media apps do not trigger dimming** by default.
-- Runs in the system tray with a custom icon and controls.
+- If that window covers the primary monitor bounds (fullscreen/borderless-fullscreen style), it shows black, click-through overlay windows on non-primary screens.
+- In **Blocklist mode** (default), common browsers/media apps are ignored so they don't trigger dimming.
+- In **Allowlist mode**, only process names you list will trigger dimming.
+
+> Dimming is visual (a transparent black overlay), not a hardware brightness/DDC change.
 
 ## Tray controls
 
-- **Enabled**: pause/resume detection (double-click tray icon also toggles this)
-- **Start with Windows**: toggles automatic startup for the current user
+- **Enabled**: pause/resume detection (double-click the tray icon also toggles this)
+- **Start with Windows**: adds/removes a per-user startup entry
 - **Dim level**: 50% / 60% / 70% / 80% / 90%
-- **Detection mode**:
+- **Detection mode**
   - **Blocklist mode (default)**: dim fullscreen apps except common browsers/media apps
   - **Allowlist mode**: dim fullscreen apps only if their process name is listed
-- **Add current fullscreen app to list**:
-  - In blocklist mode: adds the current app to the blocklist (excludes it)
-  - In allowlist mode: adds the current app to the allowlist (dims only listed apps)
-- **Open config folder**: opens the settings folder
-- **Reload settings**: reloads `settings.json` without restarting
-
-## Startup with Windows
-
-Use the tray menu toggle **Start with Windows**.
-
-Implementation detail:
-- Stores/removes a value in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` pointing to the current `GameFocusDimmer.exe`.
-- No admin rights required.
+- **Add current fullscreen app to list**
+  - Blocklist mode: excludes the current app
+  - Allowlist mode: includes the current app
+- **Open config folder** / **Reload settings**
+- **Exit**
 
 ## Config
 
-Settings are saved to:
+Settings file:
 
 - `%APPDATA%\GameFocusDimmer\settings.json`
 
@@ -50,30 +54,36 @@ Example:
 ```
 
 Tips:
-- If a browser is still triggering dimming, use **Add current fullscreen app to list** while that browser is fullscreen (in blocklist mode).
-- If you want only specific games to trigger dimming, switch to **Allowlist mode** and add your game process names.
+- If a browser fullscreen still triggers dimming, focus it and use **Add current fullscreen app to list** (Blocklist mode).
+- For strict "games only" behavior, switch to **Allowlist mode** and add your game executables/process names.
 
-## Run
+## Build & run
 
-### Option A: Run the built exe
-- `.\bin\Release\net9.0-windows\GameFocusDimmer.exe`
+Requires the **.NET 9 SDK** on Windows.
 
-### Option B: Run from source
 ```powershell
-cd .
+dotnet build -c Release
+```
+
+Run:
+
+```powershell
 dotnet run -c Release
+```
+
+Or launch the built executable:
+
+```text
+bin\Release\net9.0-windows\GameFocusDimmer.exe
 ```
 
 ## Notes / limitations
 
-- **"Game" detection is heuristic**: fullscreen-on-primary + process-name filtering. This avoids the common "maximized browser" case, but browser F11 fullscreen can look like a game window; the default blocklist covers common browsers.
-- **Dimming is visual, not hardware**: it uses a topmost transparent black overlay on secondary monitors (no DDC/backlight control).
-- The overlay is click-through and non-activating, so it shouldn't steal focus.
+- Detection is heuristic: fullscreen-on-primary + process-name filtering.
+- Some borderless/windowed games may not be detected if they don't fully cover the primary monitor bounds.
 - If you only have one monitor, there is nothing to dim.
+- Startup entry is stored at `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (no admin required).
 
-## Build
+## License
 
-```powershell
-cd .
-dotnet build -c Release
-```
+MIT (see `LICENSE`).
